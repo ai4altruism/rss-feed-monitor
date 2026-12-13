@@ -10,7 +10,7 @@ def test_is_reasoning_model_non_reasoning_families_return_false(model):
     assert is_reasoning_model(model) is False
 
 
-@pytest.mark.parametrize("model", ["gpt-5-mini", "gpt-5.4-nano", "gpt-6-luna", "o3-mini"])
+@pytest.mark.parametrize("model", ["gpt-5-mini", "gpt-5.4-nano", "gpt-6-luna", "gpt-6.1-terra", "o3-mini"])
 def test_is_reasoning_model_newer_families_return_true(model):
     assert is_reasoning_model(model) is True
 
