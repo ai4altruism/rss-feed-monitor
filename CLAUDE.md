@@ -79,7 +79,7 @@ Environment variables are loaded from `.env` file:
 - `PROCESS_INTERVAL` - Scheduler interval in minutes (default: 60)
 - `HISTORY_RETENTION_DAYS` - Article history retention period (default: 30)
 - OpenAI model selection: `FILTER_MODEL`, `GROUP_MODEL`, `SUMMARIZE_MODEL`
-  - **Current**: `FILTER_MODEL=gpt-6-luna`, `GROUP_MODEL=gpt-5-mini`, `SUMMARIZE_MODEL=gpt-6-luna` (October 2026; GPT-4o mini retires 2027-01-14)
+  - **Current**: `FILTER_MODEL=gpt-6-luna`, `GROUP_MODEL=gpt-6.1-terra`, `SUMMARIZE_MODEL=gpt-6-luna` (December 2026; gpt-5-mini was shut down 2026-12-11, and GPT-4o mini retires 2027-01-14)
   - **Reasoning models**: everything outside the `gpt-4` and `gpt-3.5` families spends hidden reasoning tokens against `max_completion_tokens`. `utils.is_reasoning_model` decides which caps get headroom; a model it misclassifies returns empty content on every call
   - The old "GPT-5-mini is too restrictive" result was a 5-token cap returning empty answers, not the model's judgment
   - Compatibility: uses `max_completion_tokens`, default temperature only

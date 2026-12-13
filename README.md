@@ -287,7 +287,7 @@ HISTORY_RETENTION_DAYS=30
 
 ```ini
 FILTER_MODEL=gpt-6-luna
-GROUP_MODEL=gpt-5-mini
+GROUP_MODEL=gpt-6.1-terra
 SUMMARIZE_MODEL=gpt-6-luna
 ```
 
