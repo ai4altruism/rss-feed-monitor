@@ -200,6 +200,7 @@ The RSS Feed Monitor tracks published articles to ensure each update contains on
 - **Configurable retention**: Set how long to remember published articles (default: 30 days)
 - **Automatic cleanup**: Old entries are periodically removed to prevent unlimited growth
 - **Override option**: Use `--ignore-history` flag when testing or to force reprocessing
+- **Age guard**: Feed entries published more than `MAX_ARTICLE_AGE_DAYS` ago are skipped before filtering (default: 7; 0 disables; undated entries are kept). Keep it below `HISTORY_RETENTION_DAYS`: history forgets a URL after the retention period, so without the guard a feed that stops updating re-offers its old items as new every period
 
 Configure the retention period in `.env`:
 

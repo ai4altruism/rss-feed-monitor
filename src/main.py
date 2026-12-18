@@ -5,7 +5,7 @@ import json
 import logging
 import argparse
 from dotenv import dotenv_values
-from rss_reader import fetch_feeds
+from rss_reader import fetch_feeds, DEFAULT_MAX_ARTICLE_AGE_DAYS
 from llm_filter import filter_stories
 from summarizer import group_and_summarize
 from utils import setup_logger
@@ -154,7 +154,10 @@ def main():
 
     # Fetch articles
     logger.info("Fetching RSS feeds...")
-    articles = fetch_feeds(rss_feed_list)
+    max_article_age_days = int(
+        env_vars.get("MAX_ARTICLE_AGE_DAYS", DEFAULT_MAX_ARTICLE_AGE_DAYS)
+    )
+    articles = fetch_feeds(rss_feed_list, max_age_days=max_article_age_days)
     logger.info(f"Fetched {len(articles)} articles.")
 
     # Filter out previously published articles unless --ignore-history is specified

@@ -70,3 +70,55 @@ def test_fetch_feeds_recoverable_bozo_keeps_parsed_entries(fake_http, workdir):
     assert feedparser.parse(truncated).bozo and feedparser.parse(truncated).entries  # precondition
 
     assert [a["title"] for a in fetch_feeds([A])] == ["T1"]
+
+
+def _dated_rss(items):
+    """items: (title, link, rfc822 pubDate or None)."""
+    body = "".join(
+        f"<item><title>{t}</title><link>{l}</link><description>s</description>"
+        + (f"<pubDate>{d}</pubDate>" if d else "")
+        + "</item>"
+        for t, l, d in items
+    )
+    return f'<?xml version="1.0"?><rss version="2.0"><channel><title>F</title>{body}</channel></rss>'
+
+
+def _rfc822(days_ago):
+    import time
+    from email.utils import formatdate
+    return formatdate(time.time() - days_ago * 86400, usegmt=True)
+
+
+def test_fetch_feeds_skips_entries_older_than_max_age(fake_http, workdir):
+    # A frozen feed: rss.cnn.com/rss/edition.rss still serves April 2023 items.
+    fake_http.add(A, FakeResponse(200, _dated_rss([
+        ("Man rides out tornado inside van", "http://x.test/old", "Sun, 02 Apr 2023 11:07:02 GMT"),
+        ("Fresh", "http://x.test/new", _rfc822(1)),
+    ])))
+    assert [a["title"] for a in fetch_feeds([A], max_age_days=7)] == ["Fresh"]
+
+
+def test_fetch_feeds_default_max_age_applies(fake_http, workdir):
+    fake_http.add(A, FakeResponse(200, _dated_rss([
+        ("Old", "http://x.test/old", _rfc822(30)),
+        ("New", "http://x.test/new", _rfc822(2)),
+    ])))
+    assert [a["title"] for a in fetch_feeds([A])] == ["New"]
+
+
+def test_fetch_feeds_max_age_zero_disables_guard(fake_http, workdir):
+    fake_http.add(A, FakeResponse(200, _dated_rss([("Old", "http://x.test/old", "Sun, 02 Apr 2023 11:07:02 GMT")])))
+    assert [a["title"] for a in fetch_feeds([A], max_age_days=0)] == ["Old"]
+
+
+def test_fetch_feeds_undated_entries_are_kept(fake_http, workdir):
+    fake_http.add(A, FakeResponse(200, _dated_rss([("Undated", "http://x.test/u", None)])))
+    assert [a["title"] for a in fetch_feeds([A], max_age_days=7)] == ["Undated"]
+
+
+def test_fetch_feeds_age_guard_applies_to_cached_304_content(fake_http, workdir):
+    (workdir / "data" / "cache.json").write_text(json.dumps({
+        A: {"etag": "e1", "content": _dated_rss([("Old", "http://x.test/old", "Sun, 02 Apr 2023 11:07:02 GMT")])}
+    }))
+    fake_http.add(A, FakeResponse(304))
+    assert fetch_feeds([A], max_age_days=7) == []
