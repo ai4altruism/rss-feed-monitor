@@ -1,12 +1,21 @@
 # src/rss_reader.py
 
+import calendar
 import feedparser
 import requests
 import json
 import os
 import logging
+import time
 
 CACHE_FILE = os.path.join("data", "cache.json")
+
+# Skip feed entries published more than this many days ago. Article history
+# forgets a URL after HISTORY_RETENTION_DAYS, so a feed that stops updating
+# (rss.cnn.com/rss/edition.rss has served the same April 2023 items since
+# 2024) re-offers its old items as new every retention period. Keep this
+# below HISTORY_RETENTION_DAYS. Set MAX_ARTICLE_AGE_DAYS=0 to disable.
+DEFAULT_MAX_ARTICLE_AGE_DAYS = 7
 
 def load_cache():
     """Load cache from file."""
@@ -26,9 +35,23 @@ def save_cache(cache):
     except Exception as e:
         logging.error(f"Error saving cache: {e}")
 
-def fetch_feeds(rss_feed_urls):
-    """Fetch articles from RSS feeds."""
+def fetch_feeds(rss_feed_urls, max_age_days=None):
+    """Fetch articles from RSS feeds.
+
+    Parameters:
+        rss_feed_urls (list): Feed URLs to fetch.
+        max_age_days (int): Skip entries published more than this many
+            days ago (default DEFAULT_MAX_ARTICLE_AGE_DAYS; 0 disables).
+            Entries without a parseable date are kept.
+    """
+    if max_age_days is None:
+        max_age_days = DEFAULT_MAX_ARTICLE_AGE_DAYS
+    cutoff = None
+    if max_age_days and max_age_days > 0:
+        cutoff = time.time() - max_age_days * 86400
+
     articles = []
+    stale_count = 0
     cache = load_cache()
     headers = {
         "User-Agent": "RSSFeedMonitor/1.0 (+team@ai4altruism.org)",
@@ -76,6 +99,15 @@ def fetch_feeds(rss_feed_urls):
                 )
 
             for entry in parsed_feed.entries:
+                # Age guard: feedparser normalizes *_parsed to UTC
+                published = entry.get("published_parsed") or entry.get("updated_parsed")
+                if cutoff and published:
+                    try:
+                        if calendar.timegm(published) < cutoff:
+                            stale_count += 1
+                            continue
+                    except (TypeError, ValueError, OverflowError):
+                        pass
                 articles.append({
                     "title": entry.get("title", ""),
                     "link": entry.get("link", ""),
@@ -87,4 +119,9 @@ def fetch_feeds(rss_feed_urls):
             logging.error(f"Exception fetching feed {url}: {e}")
 
     save_cache(cache)
+
+    if stale_count:
+        logging.info(
+            f"Skipped {stale_count} feed entries older than {max_age_days} days"
+        )
     return articles

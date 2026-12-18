@@ -144,3 +144,29 @@ def test_main_partial_slack_delivery_marks_only_delivered(env, workdir, fake_htt
     monkeypatch.setattr(main_mod, "publish_to_slack", partial)
     main_mod.main()
     assert history_links(workdir) == {u(1)}
+
+
+def test_main_stale_entry_from_frozen_feed_is_never_filtered_or_posted(env, workdir, fake_http, fake_openai):
+    # The 2023 CNN item that recurred every retention period: it must not
+    # reach the filter, Slack or the history.
+    stale = ('<?xml version="1.0"?><rss version="2.0"><channel><title>F</title>'
+             '<item><title>KEEP Man rides out tornado inside van</title><link>http://x.test/old</link>'
+             '<description>s</description><pubDate>Sun, 02 Apr 2023 11:07:02 GMT</pubDate></item>'
+             '</channel></rss>')
+    fake_http.add(FEED, FakeResponse(200, stale))
+    run_main()
+    assert fake_openai.calls == []
+    assert slack_posts(fake_http) == []
+    assert history_links(workdir) == set()
+
+
+def test_main_max_article_age_zero_in_env_disables_guard(env, workdir, fake_http):
+    stale = ('<?xml version="1.0"?><rss version="2.0"><channel><title>F</title>'
+             '<item><title>KEEP old</title><link>http://x.test/old</link>'
+             '<description>s</description><pubDate>Sun, 02 Apr 2023 11:07:02 GMT</pubDate></item>'
+             '</channel></rss>')
+    with open(workdir / ".env", "a") as f:
+        f.write("MAX_ARTICLE_AGE_DAYS=0\n")
+    fake_http.add(FEED, FakeResponse(200, stale))
+    run_main()
+    assert len(slack_posts(fake_http)) == 1
